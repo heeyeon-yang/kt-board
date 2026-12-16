@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>[KT Cloud] 실무 프로젝트 2조 - 팀 현황 보드</title>
+<style>
+  :root {
+    --bg: #f6f7fb;
+    --surface: #ffffff;
+    --surface-soft: #f8fafc;
+    --border: #e5e7eb;
+    --border-hover: #cbd5e1;
+    --text: #111827;
+    --text-sub: #6b7280;
+    --accent: #4f46e5;
+    --accent-soft: #eef2ff;
+    --radius: 14px;
+    --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.04);
+    --shadow-md: 0 4px 12px rgba(16, 24, 40, 0.06);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+    padding: 14px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* 상단 헤더 */
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 16px;
+    margin-bottom: 12px;
+    box-shadow: var(--shadow-sm);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .brand h1 {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+  .pill-team {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+    background: var(--accent-soft);
+    padding: 3px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  button {
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: #374151;
+    padding: 6px 11px;
+    border-radius: 9px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+  }
+  button:hover {
+    background: #f3f4f6;
+    border-color: var(--border-hover);
+  }
+  button.btn-primary {
+    background: linear-gradient(135deg, #4f46e5, #6366f1);
+    color: #ffffff;
+    border: none;
+    box-shadow: 0 2px 6px rgba(79, 70, 229, 0.25);
+  }
+  button.btn-primary:hover {
+    filter: brightness(1.06);
+  }
+
+  /* 메인 레이아웃: 740px 이상이면 좌측 패널 + 우측 2단 보드(남은 태스크 / 진행 중) 가로 배치 */
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+    align-items: start;
+  }
+  @media (min-width: 740px) {
+    .layout {
+      grid-template-columns: 245px minmax(0, 1fr) minmax(0, 1fr);
+    }
+  }
+  @media (min-width: 1060px) {
+    .layout {
+      grid-template-columns: 270px minmax(0, 1fr) minmax(0, 1fr);
+    }
+  }
+
+  /* 좌측 2단 패널 */
+  .left-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  @media (max-width: 739px) {
+    .left-stack {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  @media (max-width: 520px) {
+    .left-stack {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .card-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    box-shadow: var(--shadow-sm);
+  }
+  .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 11px;
+  }
+  .panel-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: -0.01em;
+  }
+  .panel-sub {
+    font-size: 11px;
+    color: var(--text-sub);
+    white-space: nowrap;
+  }
+
+  /* 좌측 상단: 깔끔한 인프라 흐름도 (설명 제거, 태그 깨짐 방지) */
+  .pipeline {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .pipe-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-soft);
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.16s ease;
+  }
+  .pipe-item:hover {
+    border-color: #a5b4fc;
+    transform: translateY(-1px);
+  }
+  .pipe-item.active {
+    background: #eef2ff;
+    border-color: #818cf8;
+  }
+  .pipe-item.done {
+    background: #ecfdf5;
+    border-color: #6ee7b7;
+  }
+  .pipe-label {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .status-pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    letter-spacing: -0.01em;
+  }
+  .pipe-item.pending .status-pill {
+    background: #e5e7eb;
+    color: #4b5563;
+  }
+  .pipe-item.active .status-pill {
+    background: #4f46e5;
+    color: #ffffff;
+  }
+  .pipe-item.done .status-pill {
+    background: #10b981;
+    color: #ffffff;
+  }
+  .pipe-connector {
+    display: flex;
+    justify-content: center;
+    color: #9ca3af;
+    font-size: 10px;
+    line-height: 1;
+  }
+
+  /* 좌측 하단: 팀 브리핑 & 단일 통합 진행 바 */
+  .brief-textarea {
+    width: 100%;
+    min-height: 76px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px 11px;
+    font-family: inherit;
+    font-size: 12px;
+    color: var(--text);
+    background: var(--surface-soft);
+    resize: vertical;
+    margin-bottom: 12px;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .brief-textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    background: #ffffff;
+  }
+  .milestone-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+  .milestone-pct {
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+  /* 단일 인터랙티브 무지개 레인지 슬라이더 */
+  .rainbow-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 10px;
+    border-radius: 999px;
+    background: #e5e7eb;
+    outline: none;
+    cursor: pointer;
+  }
+  .rainbow-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 2.5px solid #4f46e5;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+    cursor: pointer;
+    transition: transform 0.12s ease;
+  }
+  .rainbow-range::-webkit-slider-thumb:hover {
+    transform: scale(1.12);
+  }
+
+  /* 우측 2단 칸반 보드 (남은 태스크 / 진행 중) */
+  .board-col {
+    background: #eef1f6;
+    border: 1px solid #e2e8f0;
+    border-radius: var(--radius);
+    padding: 11px;
+    min-height: 380px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .board-col.drag-over {
+    background: #e0e7ff;
+    border-color: #6366f1;
+  }
+  .col-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 4px 4px;
+  }
+  .col-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+  .dot-todo { background: #64748b; }
+  .dot-doing { background: #4f46e5; }
+  .col-count {
+    font-size: 11px;
+    font-weight: 700;
+    background: #ffffff;
+    color: #4b5563;
+    border: 1px solid var(--border);
+    padding: 1px 8px;
+    border-radius: 999px;
+  }
+
+  /* 태스크 카드 */
+  .task-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+    box-shadow: var(--shadow-sm);
+    cursor: grab;
+    transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+  }
+  .task-card:hover {
+    border-color: #c7d2fe;
+    box-shadow: var(--shadow-md);
+  }
+  .task-card:active { cursor: grabbing; }
+  .task-card.dragging { opacity: 0.45; }
+
+  .card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .meta-tags {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .owner-tag {
+    font-size: 11px;
+    font-weight: 700;
+    color: #3730a3;
+    background: #e0e7ff;
+    padding: 2px 7px;
+    border-radius: 6px;
+    white-space: nowrap;
+  }
+  .date-tag {
+    font-size: 11px;
+    color: var(--text-sub);
+    white-space: nowrap;
+  }
+  .card-btns {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .mini-btn {
+    padding: 2px 6px;
+    font-size: 11px;
+    border-radius: 6px;
+    color: #6b7280;
+    background: #f9fafb;
+  }
+  .mini-btn:hover { color: var(--text); background: #f3f4f6; }
+  .mini-btn.done-btn:hover { color: #059669; background: #ecfdf5; border-color: #6ee7b7; }
+
+  .task-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 10px;
+    line-height: 1.4;
+    word-break: keep-all;
+  }
+
+  /* 25% 단위 4단계 무지개 프로그레스 블록 */
+  .step-box {
+    background: #f8fafc;
+    border: 1px solid #edf2f7;
+    border-radius: 9px;
+    padding: 8px 9px;
+    margin-bottom: 9px;
+  }
+  .step-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  .step-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-sub);
+  }
+  .step-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .step-pct {
+    font-size: 11.5px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  .step-btn {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: #ffffff;
+    border: 1px solid #d1d5db;
+    color: #374151;
+  }
+  .step-btn:hover {
+    border-color: #6366f1;
+    color: #4f46e5;
+  }
+  .seg-track {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    height: 8px;
+    cursor: pointer;
+  }
+  .seg-cell {
+    border-radius: 999px;
+    background: #e2e8f0;
+    transition: all 0.22s ease;
+  }
+  /* 25% 단계별 무지개 스펙트럼 활성화 */
+  .seg-cell.filled-1 { background: linear-gradient(90deg, #fb7185, #f97316); }
+  .seg-cell.filled-2 { background: linear-gradient(90deg, #f59e0b, #eab308); }
+  .seg-cell.filled-3 { background: linear-gradient(90deg, #10b981, #06b6d4); }
+  .seg-cell.filled-4 { background: linear-gradient(90deg, #3b82f6, #8b5cf6); }
+
+  .card-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .notion-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #4f46e5;
+    background: #eef2ff;
+    padding: 3px 8px;
+    border-radius: 6px;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .notion-chip:hover { background: #e0e7ff; }
+  .notion-add {
+    font-size: 11px;
+    color: #6b7280;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .notion-add:hover { color: #4f46e5; text-decoration: underline; }
+
+  .switch-btn {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: #f3f4f6;
+    color: #374151;
+    white-space: nowrap;
+  }
+  .switch-btn:hover {
+    background: #e0e7ff;
+    color: #3730a3;
+    border-color: #c7d2fe;
+  }
+
+  /* 모달 */
+  .modal-bg {
+    position: fixed;
+    inset: 0;
+    background: rgba(17, 24, 39, 0.45);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 50;
+  }
+  .modal-bg.open { display: flex; }
+  .modal-box {
+    background: #ffffff;
+    border-radius: 16px;
+    width: 100%;
+    max-width: 390px;
+    padding: 18px;
+    box-shadow: 0 20px 25px -5px rgba(0,0,0,0.15);
+  }
+  .modal-box h2 { font-size: 15px; margin-bottom: 12px; }
+  .field { margin-bottom: 10px; }
+  .field label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 4px;
+    color: #374151;
+  }
+  .field input, .field select {
+    width: 100%;
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 12px;
+  }
+  .modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+    margin-top: 14px;
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <h1>[KT Cloud] 실무 프로젝트 2조</h1>
+    <span class="pill-team">팀 현황 보드</span>
+  </div>
+  <div class="toolbar">
+    <button id="toggleArchiveBtn" onclick="toggleArchiveView()">완료 보관함 (0)</button>
+    <button onclick="exportData()">백업</button>
+    <button onclick="document.getElementById('importInput').click()">불러오기</button>
+    <input type="file" id="importInput" accept=".json" style="display:none" onchange="importData(event)" />
+    <button class="btn-primary" onclick="openModal()">+ 새 태스크</button>
+  </div>
+</div>
+
+<!-- 완료 보관함 펼침 영역 (기본 숨김) -->
+<div id="archiveDrawer" style="display:none; background:#fff; border:1px solid #e5e7eb; border-radius:14px; padding:12px 14px; margin-bottom:12px;">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+    <span style="font-size:12px; font-weight:700; color:#059669;">완료 처리된 태스크 (복구 가능)</span>
+    <button class="mini-btn" onclick="toggleArchiveView()">닫기</button>
+  </div>
+  <div id="archiveList" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
+</div>
+
+<div class="layout">
+  <!-- 좌측 2단 패널 -->
+  <div class="left-stack">
+    <!-- 상단: 심플 인프라 전환 흐름도 -->
+    <div class="card-panel">
+      <div class="panel-head">
+        <span class="panel-title">인프라 진행 단계</span>
+        <span class="panel-sub">클릭하여 전환</span>
+      </div>
+      <div class="pipeline" id="pipelineList"></div>
+    </div>
+
+    <!-- 하단: 팀 브리핑 & 단일 진행 바 -->
+    <div class="card-panel">
+      <div class="panel-head">
+        <span class="panel-title">현재 단계 브리핑</span>
+        <span class="panel-sub">자동 저장</span>
+      </div>
+      <textarea id="briefInput" class="brief-textarea" placeholder="현재 팀이 집중하고 있는 핵심 목표나 이슈를 입력하세요..."></textarea>
+      <div class="milestone-head">
+        <span>전체 마일스톤 진행률</span>
+        <span class="milestone-pct" id="milestonePct">45%</span>
+      </div>
+      <input type="range" id="milestoneSlider" class="rainbow-range" min="0" max="100" value="45" />
+    </div>
+  </div>
+
+  <!-- 우측 2단 보드: 남은 태스크 / 진행 중 -->
+  <div class="board-col" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)" ondrop="dropTask(event, 'todo')">
+    <div class="col-header">
+      <span class="col-title"><span class="dot dot-todo"></span>남은 태스크</span>
+      <span class="col-count" id="count-todo">0</span>
+    </div>
+    <div id="list-todo" style="display:flex;flex-direction:column;gap:9px;"></div>
+  </div>
+
+  <div class="board-col" ondragover="allowDrop(event)" ondragleave="leaveDrop(event)" ondrop="dropTask(event, 'doing')">
+    <div class="col-header">
+      <span class="col-title"><span class="dot dot-doing"></span>진행 중</span>
+      <span class="col-count" id="count-doing">0</span>
+    </div>
+    <div id="list-doing" style="display:flex;flex-direction:column;gap:9px;"></div>
+  </div>
+</div>
+
+<!-- 작업 추가/수정 모달 -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal-box">
+    <h2 id="modalHeading">새 태스크 추가</h2>
+    <input type="hidden" id="editTaskId" />
+    <div class="field">
+      <label>태스크 제목</label>
+      <input type="text" id="inTitle" placeholder="예: 2번 - 3-tier 온프렘 사양 확정" />
+    </div>
+    <div class="field">
+      <label>담당자</label>
+      <input type="text" id="inOwner" placeholder="예: 진호" />
+    </div>
+    <div class="field">
+      <label>목표일</label>
+      <input type="date" id="inDate" />
+    </div>
+    <div class="field">
+      <label>상태</label>
+      <select id="inStatus">
+        <option value="todo">남은 태스크</option>
+        <option value="doing">진행 중</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>진행 단계 (25% 단위)</label>
+      <select id="inStep">
+        <option value="0">0% (시작 전)</option>
+        <option value="1">25% (1단계)</option>
+        <option value="2">50% (2단계)</option>
+        <option value="3">75% (3단계)</option>
+        <option value="4">100% (4단계 완료 임박)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>노션 작업 트래커 문서 링크 (선택)</label>
+      <input type="url" id="inUrl" placeholder="https://app.notion.com/p/..." />
+    </div>
+    <div class="modal-actions">
+      <button onclick="closeModal()">취소</button>
+      <button class="btn-primary" onclick="saveTask()">저장</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = "kt_cloud_2jo_board_v2";
+
+  const DEFAULT_DATA = {
+    stages: [
+      { id: "onprem", name: "1. 온프렘", state: "done" },
+      { id: "migration", name: "2. 마이그레이션", state: "active" },
+      { id: "aws", name: "3. AWS", state: "pending" }
+    ],
+    brief: "1단계 온프렘 사양 검토 완료. 현재 2단계 마이그레이션 구조 설계 및 AI 백엔드 토큰 비용 최적화 방안을 집중 진행 중입니다.",
+    milestone: 45,
+    tasks: [
+      { id: "t2", title: "2번: 3-tier 온프렘 서버 및 네트워크 사양", owner: "진호", date: "2026-12-18", status: "doing", step: 3, url: "" },
+      { id: "t3", title: "3번: AI 활용 방안 (오픈소스 Dify 적용)", owner: "경현", date: "2026-12-19", status: "doing", step: 2, url: "" },
+      { id: "t4", title: "4번: AI 백엔드 멀티모델 토큰 전략", owner: "승호", date: "2026-12-19", status: "doing", step: 2, url: "" },
+      { id: "t5", title: "AWS 마이그레이션 파이프라인 및 이중화 설계", owner: "팀 공통", date: "2026-12-22", status: "todo", step: 1, url: "" },
+      { id: "t1", title: "1번: 서비스 규모 산정 및 트래픽 예측", owner: "희연", date: "2026-12-17", status: "done", step: 4, url: "" }
+    ]
+  };
+
+  let state = loadData();
+  let draggedTaskId = null;
+
+  function loadData() {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) return JSON.parse(saved);
+    } catch (e) {}
+    return JSON.parse(JSON.stringify(DEFAULT_DATA));
+  }
+
+  function saveData() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {}
+  }
+
+  function cycleStage(idx) {
+    const seq = ["pending", "active", "done"];
+    const cur = state.stages[idx].state;
+    state.stages[idx].state = seq[(seq.indexOf(cur) + 1) % seq.length];
+    saveData();
+    renderPipeline();
+  }
+
+  function renderPipeline() {
+    const el = document.getElementById("pipelineList");
+    const labels = { pending: "예정", active: "진행 중", done: "완료" };
+    el.innerHTML = state.stages.map((s, i) => `
+      <div class="pipe-item ${s.state}" onclick="cycleStage(${i})">
+        <span class="pipe-label">${s.name}</span>
+        <span class="status-pill">${labels[s.state]}</span>
+      </div>
+      ${i < state.stages.length - 1 ? '<div class="pipe-connector">▼</div>' : ''}
+    `).join("");
+  }
+
+  function stepColor(step) {
+    const colors = ["#9ca3af", "#f97316", "#eab308", "#10b981", "#6366f1"];
+    return colors[step] || "#9ca3af";
+  }
+
+  function renderBoard() {
+    ["todo", "doing"].forEach(col => {
+      const container = document.getElementById("list-" + col);
+      const list = state.tasks.filter(t => t.status === col);
+      document.getElementById("count-" + col).textContent = list.length;
+
+      container.innerHTML = list.map(t => {
+        const step = Number(t.step || 0);
+        const pct = step * 25;
+        const bars = [1, 2, 3, 4].map(n =>
+          `<div class="seg-cell ${step >= n ? 'filled-' + n : ''}" onclick="setStep('${t.id}', ${step === n ? n - 1 : n})"></div>`
+        ).join("");
+
+        return `
+          <div class="task-card" draggable="true" ondragstart="onDragStart(event, '${t.id}')" ondragend="onDragEnd(event)">
+            <div class="card-top">
+              <div class="meta-tags">
+                ${t.owner ? `<span class="owner-tag">${esc(t.owner)}</span>` : ""}
+                <span class="date-tag">${t.date || ""}</span>
+              </div>
+              <div class="card-btns">
+                <button class="mini-btn done-btn" title="완료 보관함으로 이동" onclick="archiveTask('${t.id}')">✓ 완료</button>
+                <button class="mini-btn" onclick="openModal('${t.id}')">수정</button>
+                <button class="mini-btn" onclick="removeTask('${t.id}')">삭제</button>
+              </div>
+            </div>
+            <div class="task-title">${esc(t.title)}</div>
+
+            <div class="step-box">
+              <div class="step-head">
+                <span class="step-label">진행 단계</span>
+                <div class="step-right">
+                  <span class="step-pct" style="color:${stepColor(step)}">${pct}%</span>
+                  <button class="step-btn" onclick="bumpStep('${t.id}')">+25%</button>
+                </div>
+              </div>
+              <div class="seg-track" title="칸을 클릭해 25% 단위로 조절">${bars}</div>
+            </div>
+
+            <div class="card-bottom">
+              ${t.url
+                ? `<a class="notion-chip" href="${esc(t.url)}" target="_blank" rel="noopener noreferrer">노션 문서 ↗</a>`
+                : `<span class="notion-add" onclick="openModal('${t.id}')">+ 노션 문서 연결</span>`
+              }
+              ${col === "todo"
+                ? `<button class="switch-btn" onclick="moveTask('${t.id}', 'doing')">진행 중으로 →</button>`
+                : `<button class="switch-btn" onclick="moveTask('${t.id}', 'todo')">← 남은 태스크</button>`
+              }
+            </div>
+          </div>
+        `;
+      }).join("");
+    });
+
+    // 완료 보관함 카운트 및 목록 렌더링
+    const archived = state.tasks.filter(t => t.status === "done");
+    document.getElementById("toggleArchiveBtn").textContent = `완료 보관함 (${archived.length})`;
+    const archiveList = document.getElementById("archiveList");
+    archiveList.innerHTML = archived.length
+      ? archived.map(t => `
+          <div style="display:inline-flex;align-items:center;gap:6px;background:#f0fdf4;border:1px solid #bbf7d0;padding:4px 9px;border-radius:8px;font-size:12px;">
+            <span style="font-weight:600;color:#166534;">${esc(t.title)}</span>
+            <button class="mini-btn" onclick="moveTask('${t.id}', 'doing')">복구</button>
+          </div>
+        `).join("")
+      : `<span style="font-size:12px;color:#6b7280;">완료 처리된 태스크가 없습니다.</span>`;
+  }
+
+  function esc(str) {
+    return String(str || "").replace(/[&<>"']/g, m => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[m]));
+  }
+
+  function bumpStep(id) {
+    const t = state.tasks.find(x => x.id === id);
+    if (!t) return;
+    t.step = ((Number(t.step || 0) + 1) % 5);
+    saveData();
+    renderBoard();
+  }
+
+  function setStep(id, newStep) {
+    const t = state.tasks.find(x => x.id === id);
+    if (!t) return;
+    t.step = newStep;
+    saveData();
+    renderBoard();
+  }
+
+  function onDragStart(e, id) {
+    draggedTaskId = id;
+    e.currentTarget.classList.add("dragging");
+  }
+  function onDragEnd(e) {
+    e.currentTarget.classList.remove("dragging");
+    document.querySelectorAll(".board-col").forEach(c => c.classList.remove("drag-over"));
+  }
+  function allowDrop(e) {
+    e.preventDefault();
+    e.currentTarget.classList.add("drag-over");
+  }
+  function leaveDrop(e) {
+    e.currentTarget.classList.remove("drag-over");
+  }
+  function dropTask(e, targetCol) {
+    e.preventDefault();
+    e.currentTarget.classList.remove("drag-over");
+    if (draggedTaskId) {
+      moveTask(draggedTaskId, targetCol);
+      draggedTaskId = null;
+    }
+  }
+
+  function moveTask(id, status) {
+    const t = state.tasks.find(x => x.id === id);
+    if (!t) return;
+    t.status = status;
+    saveData();
+    renderBoard();
+  }
+
+  function archiveTask(id) {
+    const t = state.tasks.find(x => x.id === id);
+    if (!t) return;
+    t.status = "done";
+    t.step = 4;
+    saveData();
+    renderBoard();
+  }
+
+  function removeTask(id) {
+    state.tasks = state.tasks.filter(x => x.id !== id);
+    saveData();
+    renderBoard();
+  }
+
+  function toggleArchiveView() {
+    const el = document.getElementById("archiveDrawer");
+    el.style.display = el.style.display === "none" ? "block" : "none";
+  }
+
+  function updateMilestoneStyle(val) {
+    const slider = document.getElementById("milestoneSlider");
+    const pctText = document.getElementById("milestonePct");
+    pctText.textContent = val + "%";
+    slider.style.background = `linear-gradient(90deg, #fb7185 0%, #f59e0b ${val * 0.35}%, #10b981 ${val * 0.7}%, #6366f1 ${val}%, #e5e7eb ${val}%)`;
+  }
+
+  function openModal(id = null) {
+    const bg = document.getElementById("modalBg");
+    if (id) {
+      const t = state.tasks.find(x => x.id === id);
+      document.getElementById("modalHeading").textContent = "태스크 수정";
+      document.getElementById("editTaskId").value = t.id;
+      document.getElementById("inTitle").value = t.title;
+      document.getElementById("inOwner").value = t.owner || "";
+      document.getElementById("inDate").value = t.date || "";
+      document.getElementById("inStatus").value = t.status === "done" ? "doing" : t.status;
+      document.getElementById("inStep").value = String(t.step || 0);
+      document.getElementById("inUrl").value = t.url || "";
+    } else {
+      document.getElementById("modalHeading").textContent = "새 태스크 추가";
+      document.getElementById("editTaskId").value = "";
+      document.getElementById("inTitle").value = "";
+      document.getElementById("inOwner").value = "";
+      document.getElementById("inDate").value = new Date().toISOString().slice(0, 10);
+      document.getElementById("inStatus").value = "todo";
+      document.getElementById("inStep").value = "0";
+      document.getElementById("inUrl").value = "";
+    }
+    bg.classList.add("open");
+  }
+
+  function closeModal() {
+    document.getElementById("modalBg").classList.remove("open");
+  }
+
+  function saveTask() {
+    const title = document.getElementById("inTitle").value.trim();
+    if (!title) { alert("태스크 제목을 입력해 주세요."); return; }
+    const id = document.getElementById("editTaskId").value;
+    const item = {
+      id: id || "t_" + Date.now(),
+      title,
+      owner: document.getElementById("inOwner").value.trim(),
+      date: document.getElementById("inDate").value,
+      status: document.getElementById("inStatus").value,
+      step: Number(document.getElementById("inStep").value),
+      url: document.getElementById("inUrl").value.trim()
+    };
+    if (id) {
+      const i = state.tasks.findIndex(x => x.id === id);
+      if (i > -1) state.tasks[i] = item;
+    } else {
+      state.tasks.push(item);
+    }
+    saveData();
+    renderBoard();
+    closeModal();
+  }
+
+  function exportData() {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "kt-cloud-2jo-board.json";
+    a.click();
+  }
+
+  function importData(e) {
+    const f = e.target.files[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = ev => {
+      try {
+        state = JSON.parse(ev.target.result);
+        saveData();
+        init();
+      } catch (err) {
+        alert("유효한 JSON 파일이 아닙니다.");
+      }
+    };
+    r.readAsText(f);
+  }
+
+  function init() {
+    const briefEl = document.getElementById("briefInput");
+    const sliderEl = document.getElementById("milestoneSlider");
+
+    briefEl.value = state.brief || "";
+    briefEl.oninput = () => {
+      state.brief = briefEl.value;
+      saveData();
+    };
+
+    sliderEl.value = state.milestone || 0;
+    updateMilestoneStyle(sliderEl.value);
+    sliderEl.oninput = () => {
+      state.milestone = Number(sliderEl.value);
+      updateMilestoneStyle(sliderEl.value);
+      saveData();
+    };
+
+    renderPipeline();
+    renderBoard();
+  }
+
+  init();
+</script>
+</body>
+</html>
