@@ -577,10 +577,10 @@
     </div>
   </div>
 
-  <!-- 우측 1: 남은 태스크 -->
+  <!-- 우측 1: 예정 -->
   <div class="col" ondragover="onOver(event)" ondragleave="onLeave(event)" ondrop="onDrop(event, 'todo')">
     <div class="col-head">
-      <span class="col-title"><span class="dot dot-todo"></span>남은 태스크</span>
+      <span class="col-title"><span class="dot dot-todo"></span>예정</span>
       <span class="badge" id="cnt-todo">0</span>
     </div>
     <div id="list-todo" style="display:flex;flex-direction:column;gap:10px;"></div>
@@ -611,7 +611,7 @@
       <div class="field">
         <label>상태</label>
         <select id="fStatus">
-          <option value="todo">남은 태스크</option>
+          <option value="todo">예정</option>
           <option value="doing">진행 중</option>
         </select>
       </div>
