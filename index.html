@@ -118,10 +118,10 @@
     .cols { grid-column: 2; grid-row: 1 / span 2; }
   }
   .cols {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    display: flex;
+    flex-wrap: wrap;
     gap: 14px;
-    align-items: start;
+    align-items: flex-start;
   }
 
   /* 좌측 패널 */
@@ -532,6 +532,14 @@
     margin-top: 16px;
   }
 
+  .col { flex: 1 1 210px; min-width: 0; }
+  /* 진행 중이 가장 중요해서 먼저, 넓게 보여준다 */
+  .col[data-status="doing"] { flex: 1.8 1 300px; background: var(--primary-light); border-color: var(--primary-border); }
+  .col[data-status="doing"].over { background: #e0e7ff; border-color: #818cf8; }
+  .col[data-status="doing"] .col-head { font-size: 15.5px; }
+  .col[data-status="doing"] .card-title { font-size: 16px; }
+  .col[data-status="doing"] .bar-track { height: 14px; }
+  .col[data-status="done"] { flex-basis: 100%; min-height: 0; }
   .dot-done { background: #10b981; }
   .list { display: flex; flex-direction: column; gap: 10px; }
   .empty { font-size: 12.5px; color: var(--text-muted); padding: 6px 4px; }
@@ -612,6 +620,7 @@
   <div class="actions">
     <span class="stamp" id="stamp">불러오는 중</span>
     <button class="view-only" id="loginBtn">팀원 수정</button>
+    <button class="edit-only" id="doneBtn" aria-expanded="false">완료 (0)</button>
     <button class="edit-only" id="exportBtn">백업</button>
     <button class="edit-only" id="importBtn">복원</button>
     <input type="file" id="fileIn" accept=".json" hidden />
@@ -655,13 +664,6 @@
   </div>
 
   <div class="cols">
-    <div class="col" data-status="todo">
-      <div class="col-head">
-        <span class="col-title"><span class="dot dot-todo"></span>예정</span>
-        <span class="badge" id="cnt-todo">0</span>
-      </div>
-      <div class="list" id="list-todo"></div>
-    </div>
     <div class="col" data-status="doing">
       <div class="col-head">
         <span class="col-title"><span class="dot dot-doing"></span>진행 중</span>
@@ -669,7 +671,14 @@
       </div>
       <div class="list" id="list-doing"></div>
     </div>
-    <div class="col" data-status="done">
+    <div class="col" data-status="todo">
+      <div class="col-head">
+        <span class="col-title"><span class="dot dot-todo"></span>예정</span>
+        <span class="badge" id="cnt-todo">0</span>
+      </div>
+      <div class="list" id="list-todo"></div>
+    </div>
+    <div class="col edit-only" data-status="done" id="doneCol" hidden>
       <div class="col-head">
         <span class="col-title"><span class="dot dot-done"></span>완료</span>
         <span class="badge" id="cnt-done">0</span>
@@ -951,6 +960,7 @@
     STATUSES.forEach(st => {
       const items = tasks.filter(t => t.status === st);
       $("cnt-" + st).textContent = items.length;
+      if (st === "done") $("doneBtn").textContent = `완료 (${items.length})`;
       $("list-" + st).innerHTML = items.map(cardHtml).join("") || '<p class="empty">없음</p>';
     });
   }
@@ -1236,6 +1246,12 @@
     }
   });
   $("logoutBtn").addEventListener("click", () => { flushBrief(); signOut(auth); });
+
+  // 완료된 카드는 팀원이 필요할 때만 펼쳐 본다
+  $("doneBtn").addEventListener("click", () => {
+    $("doneCol").hidden = !$("doneCol").hidden;
+    $("doneBtn").setAttribute("aria-expanded", String(!$("doneCol").hidden));
+  });
 
   /* ---------- 백업, 복원 ---------- */
   $("exportBtn").addEventListener("click", () => {
