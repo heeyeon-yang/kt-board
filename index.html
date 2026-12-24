@@ -375,7 +375,6 @@
     background: #f8fafc;
   }
   .btn-card:hover { color: var(--text); background: #f1f5f9; }
-  .btn-card.done:hover { color: #0369a1; background: #e0f2fe; border-color: #bae6fd; }
 
   /* 한 줄 연속 트렌디 오로라 프로그레스 바 + 자유 클릭/드래그 + +10% / +25% 버튼 */
   .progress-row {
@@ -534,10 +533,14 @@
 
   .col { flex: 1 1 210px; min-width: 0; }
   /* 진행 중이 가장 중요해서 먼저, 넓게 보여준다 */
-  .col[data-status="doing"] { flex: 1.8 1 300px; background: var(--primary-light); border-color: var(--primary-border); }
+  .col[data-status="doing"] { flex: 2.2 1 300px; container-type: inline-size; background: var(--primary-light); border-color: var(--primary-border); }
   .col[data-status="doing"].over { background: #e0e7ff; border-color: #818cf8; }
   .col[data-status="doing"] .col-head { font-size: 15.5px; }
-  .col[data-status="doing"] .card-title { font-size: 16px; }
+  .col[data-status="doing"] .card-title { font-size: 15.5px; }
+  @container (min-width: 460px) {
+    #list-doing { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+    #list-doing .empty { grid-column: 1 / -1; }
+  }
   .col[data-status="doing"] .bar-track { height: 14px; }
   .col[data-status="done"] { flex-basis: 100%; min-height: 0; }
   .dot-done { background: #10b981; }
@@ -584,10 +587,7 @@
   .sched-date { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
   .sched-text { grid-column: 1 / -1; font-size: 13.5px; font-weight: 600; word-break: keep-all; overflow-wrap: anywhere; }
   .phase { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px; white-space: nowrap; background: #e2e8f0; color: #475569; }
-  .phase-1 { background: #e0e7ff; color: #3730a3; }
-  .phase-2 { background: #fef3c7; color: #92400e; }
-  .phase-3 { background: #d1fae5; color: #065f46; }
-  .phase-4 { background: #fce7f3; color: #9d174d; }
+  .phase-1, .phase-3 { background: #dbeafe; color: #1d4ed8; }
   .modal.wide { max-width: 560px; max-height: 100%; overflow-y: auto; }
   .sched-row {
     display: grid;
@@ -705,7 +705,6 @@
       <select id="fStatus">
         <option value="todo">예정</option>
         <option value="doing">진행 중</option>
-        <option value="done">완료</option>
       </select>
     </div>
     <div class="field">
@@ -973,9 +972,7 @@
         <div class="card-top">
           <div class="card-title">${esc(t.title)}</div>
           <div class="card-tools edit-only">
-            ${t.status === "done"
-              ? '<button class="btn-card" data-act="reopen">되돌리기</button>'
-              : '<button class="btn-card done" data-act="done">완료</button>'}
+            ${t.status === "done" ? '<button class="btn-card" data-act="reopen">되돌리기</button>' : ""}
             <button class="btn-card" data-act="edit">수정</button>
             <button class="btn-card" data-act="del">삭제</button>
           </div>
@@ -1029,11 +1026,28 @@
   /* ---------- 수정: 카드 ---------- */
   const cols = document.querySelector(".cols");
 
+  // 완료 버튼은 없다. 100%가 되면 완료, 100% 아래로 내리면 다시 진행 중이 된다
+  const REOPEN_PCT = 90;
+
+  function setProgress(id, value) {
+    const t = board.tasks?.[id];
+    if (!t) return;
+    const pct = clampPct(value);
+    const changes = { [`tasks/${id}/progress`]: pct };
+    if (pct === 100 && t.status !== "done") {
+      changes[`tasks/${id}/status`] = "done";
+      toast("완료로 옮겼어요. 위쪽 완료 버튼에서 되돌릴 수 있어요.");
+    }
+    if (pct < 100 && t.status === "done") changes[`tasks/${id}/status`] = "doing";
+    write(changes);
+  }
+
   function setStatus(id, status) {
     const t = board.tasks?.[id];
     if (!t || t.status === status) return;
+    if (status === "done") { setProgress(id, 100); return; }
     const changes = { [`tasks/${id}/status`]: status };
-    if (status === "done") changes[`tasks/${id}/progress`] = 100;
+    if (t.progress >= 100) changes[`tasks/${id}/progress`] = REOPEN_PCT;
     write(changes);
   }
 
@@ -1043,11 +1057,10 @@
     const id = btn.closest(".card").dataset.id;
     const t = board.tasks[id];
     const act = btn.dataset.act;
-    if (act === "done") setStatus(id, "done");
     if (act === "reopen") setStatus(id, "doing");
     if (act === "edit") openTask(id);
     if (act === "del") ask(`"${t.title}" 태스크를 삭제할까요?`, () => write({ [`tasks/${id}`]: null }));
-    if (act === "add") write({ [`tasks/${id}/progress`]: clampPct(t.progress + Number(btn.dataset.n)) });
+    if (act === "add") setProgress(id, t.progress + Number(btn.dataset.n));
   });
 
   // 진행률 막대를 누르거나 끌어서 조절
@@ -1071,7 +1084,7 @@
     const finish = save => {
       busy = false;
       track.removeEventListener("pointermove", apply);
-      if (save && board.tasks?.[id]) write({ [`tasks/${id}/progress`]: val });
+      if (save) setProgress(id, val);
       render();
     };
     apply(e);
@@ -1153,7 +1166,7 @@
     $("modalTitle").textContent = id ? "태스크 수정" : "새 태스크 추가";
     $("fTitle").value = t.title;
     $("fOwner").value = t.owner || "";
-    $("fStatus").value = t.status;
+    $("fStatus").value = t.status === "done" ? "doing" : t.status;
     $("fPct").value = t.progress;
     $("fPctLabel").textContent = t.progress;
     $("taskMsg").textContent = "";
@@ -1176,13 +1189,14 @@
     if (links.some(l => !isWebUrl(l.url))) { $("taskMsg").textContent = "링크는 https:// 로 시작해야 해요."; return; }
 
     const id = editId || "t" + Date.now() + Math.random().toString(36).slice(2, 6);
-    const status = $("fStatus").value;
+    const progress = clampPct($("fPct").value);
+    const status = progress === 100 ? "done" : $("fStatus").value;
     write({
       [`tasks/${id}`]: {
         title,
         owner: $("fOwner").value.trim(),
         status,
-        progress: status === "done" ? 100 : clampPct($("fPct").value),
+        progress,
         order: (editId && board.tasks?.[editId]?.order) || Date.now(),
         links
       }
