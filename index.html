@@ -112,11 +112,14 @@
     .grid { grid-template-columns: 245px minmax(0, 1fr); }
   }
   @media (min-width: 1060px) {
-    .grid { grid-template-columns: 270px minmax(0, 1fr); }
+    .grid { grid-template-columns: 260px 290px minmax(0, 1fr); }
+  }
+  @media (min-width: 740px) and (max-width: 1059px) {
+    .cols { grid-column: 2; grid-row: 1 / span 2; }
   }
   .cols {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
     gap: 14px;
     align-items: start;
   }
@@ -558,6 +561,38 @@
   }
   [hidden] { display: none !important; }
 
+  /* 공통 일정 */
+  .sched { list-style: none; }
+  .sched li {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 3px 9px;
+    align-items: center;
+    padding: 9px 0;
+    border-top: 1px solid #f1f5f9;
+  }
+  .sched li:first-child { border-top: none; padding-top: 0; }
+  .sched li:last-child { padding-bottom: 0; }
+  .sched-date { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .sched-text { grid-column: 1 / -1; font-size: 13.5px; font-weight: 600; word-break: keep-all; overflow-wrap: anywhere; }
+  .phase { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px; white-space: nowrap; background: #e2e8f0; color: #475569; }
+  .phase-1 { background: #e0e7ff; color: #3730a3; }
+  .phase-2 { background: #fef3c7; color: #92400e; }
+  .phase-3 { background: #d1fae5; color: #065f46; }
+  .phase-4 { background: #fce7f3; color: #9d174d; }
+  .modal.wide { max-width: 560px; max-height: 100%; overflow-y: auto; }
+  .sched-row {
+    display: grid;
+    grid-template-columns: 92px 118px 1fr 32px;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  @media (max-width: 500px) {
+    .sched-row { grid-template-columns: 1fr 1fr 32px; }
+    .sched-row .s-text { grid-column: 1 / 3; grid-row: 2; }
+  }
+
   /* 보기 화면: 수정 도구를 숨긴다 */
   body:not(.editing) .edit-only { display: none !important; }
   body.editing .view-only { display: none !important; }
@@ -609,6 +644,14 @@
       <input type="range" id="rangeEl" class="slider edit-only" min="0" max="100" value="0" aria-label="전체 마일스톤 진행률" />
       <div class="bar-track view-only"><div class="bar-fill" id="msFill" style="width:0"></div></div>
     </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <span class="panel-title">공통 일정</span>
+      <button class="btn-card edit-only" id="schedBtn">수정</button>
+    </div>
+    <ul class="sched" id="schedList"></ul>
   </div>
 
   <div class="cols">
@@ -673,6 +716,19 @@
   </form>
 </div>
 
+<!-- 공통 일정 수정 -->
+<div class="modal-bg" id="schedModal">
+  <form class="modal wide" id="schedForm">
+    <h2>공통 일정 수정</h2>
+    <div class="field" id="schedRows"></div>
+    <button type="button" id="addSchedBtn" style="width:100%; border-style:dashed;">+ 일정 추가</button>
+    <div class="modal-foot">
+      <button type="button" data-close>취소</button>
+      <button class="btn-primary">저장</button>
+    </div>
+  </form>
+</div>
+
 <!-- 팀원 확인 -->
 <div class="modal-bg" id="loginModal">
   <form class="modal" id="loginForm">
@@ -711,11 +767,11 @@
 
   // 공개되어도 되는 값이다. 수정 권한은 database.rules.json 규칙이 막는다.
   const CONFIG = {
-    apiKey: "",
-    authDomain: "",
-    databaseURL: "",
-    projectId: "",
-    appId: ""
+    apiKey: "AIzaSyBlCu3QdF39lGX5fi5vf9hw656WN5ljxw0",
+    authDomain: "kt-board-885cf.firebaseapp.com",
+    databaseURL: "https://kt-board-885cf-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "kt-board-885cf",
+    appId: "1:385945235232:web:d6b1a4e36d3dfa3e9a7145"
   };
   const TEAM_EMAIL = "team2@example.com";
 
@@ -728,6 +784,15 @@
     ],
     brief: "주제 1번 정하는 중.",
     milestone: 2,
+    schedule: [
+      { phase: 1, date: "~1/22(금)", text: "온프렘 구축" },
+      { phase: 1, date: "~1/27(수)", text: "테스트" },
+      { phase: 2, date: "1/28(목)~29(금)", text: "마이그레이션 데이" },
+      { phase: 2, date: "2/1(월)~2(화)", text: "멘토링 자료 정리" },
+      { phase: 3, date: "~2/19(금)", text: "AWS 구축" },
+      { phase: 3, date: "2/22(월)~23(화)", text: "멘토링 준비" },
+      { phase: 4, date: "미정", text: "추가 과제" }
+    ],
     tasks: [
       { id: "t1", title: "파트별 기술 스택 검토", status: "todo", progress: 0 },
       { id: "t2", title: "팀별 구축 일정 정하기", status: "doing", progress: 11 }
@@ -735,6 +800,7 @@
   };
 
   const $ = id => document.getElementById(id);
+  const PHASES = [1, 2, 3, 4];
   const STATUSES = ["todo", "doing", "done"];
   const STAGE_LABEL = { pending: "예정", active: "진행 중", done: "완료" };
 
@@ -767,6 +833,15 @@
       .catch(() => toast("저장하지 못했어요. 다시 로그인해 주세요."));
   }
 
+  // 단계 0은 태그 없음
+  const toSchedule = list => Object.values(list || {})
+    .map(s => ({
+      phase: PHASES.includes(Number(s.phase)) ? Number(s.phase) : 0,
+      date: String(s.date || "").trim().slice(0, 40),
+      text: String(s.text || "").trim().slice(0, 100)
+    }))
+    .filter(s => s.text);
+
   function toBoard(src) {
     const tasks = {};
     (Array.isArray(src.tasks) ? src.tasks : Object.entries(src.tasks || {}).map(([id, t]) => ({ id, ...t })))
@@ -790,6 +865,7 @@
       })),
       brief: String(src.brief || "").slice(0, 2000),
       milestone: clampPct(src.milestone),
+      schedule: toSchedule(src.schedule || board?.schedule || SEED.schedule),
       tasks
     };
   }
@@ -861,6 +937,13 @@
     if (document.activeElement !== $("briefEl") && !briefTimer) $("briefEl").value = brief;
     if (document.activeElement !== $("rangeEl")) $("rangeEl").value = board?.milestone || 0;
     paintMilestone(board?.milestone || 0);
+
+    $("schedList").innerHTML = toSchedule(board?.schedule).map(s => `
+      <li>
+        ${s.phase ? `<span class="phase phase-${s.phase}">Phase ${s.phase}</span>` : ""}
+        <span class="sched-date">${esc(s.date)}</span>
+        <span class="sched-text">${esc(s.text)}</span>
+      </li>`).join("") || '<li class="empty">없음</li>';
 
     const tasks = Object.entries(board?.tasks || {})
       .map(([id, t]) => ({ id, ...t }))
@@ -1095,6 +1178,42 @@
       }
     });
     closeModal($("taskModal"));
+  });
+
+  /* ---------- 공통 일정 ---------- */
+  function addSchedRow(s = { phase: 0, date: "", text: "" }) {
+    const row = document.createElement("div");
+    row.className = "sched-row";
+    row.innerHTML = `
+      <select class="s-phase" aria-label="단계">
+        <option value="0">없음</option>
+        ${PHASES.map(n => `<option value="${n}" ${n === s.phase ? "selected" : ""}>Phase ${n}</option>`).join("")}
+      </select>
+      <input type="text" class="s-date" aria-label="날짜" maxlength="40" placeholder="~1/22(금)" value="${esc(s.date)}" />
+      <input type="text" class="s-text" aria-label="할 일" maxlength="100" placeholder="할 일" value="${esc(s.text)}" />
+      <button type="button" class="url-del" aria-label="일정 지우기">×</button>`;
+    row.querySelector(".url-del").addEventListener("click", () => row.remove());
+    $("schedRows").appendChild(row);
+  }
+  $("schedBtn").addEventListener("click", () => {
+    $("schedRows").innerHTML = "";
+    toSchedule(board?.schedule).forEach(addSchedRow);
+    openModal($("schedModal"));
+  });
+  $("addSchedBtn").addEventListener("click", () => {
+    addSchedRow();
+    $("schedRows").lastElementChild.querySelector(".s-date").focus();
+  });
+  $("schedForm").addEventListener("submit", e => {
+    e.preventDefault();
+    write({
+      schedule: toSchedule([...document.querySelectorAll(".sched-row")].map(r => ({
+        phase: r.querySelector(".s-phase").value,
+        date: r.querySelector(".s-date").value,
+        text: r.querySelector(".s-text").value
+      })))
+    });
+    closeModal($("schedModal"));
   });
 
   /* ---------- 팀원 확인 ---------- */
