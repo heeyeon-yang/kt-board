@@ -109,14 +109,16 @@
     align-items: start;
   }
   @media (min-width: 740px) {
-    .grid {
-      grid-template-columns: 245px minmax(0, 1fr) minmax(0, 1fr);
-    }
+    .grid { grid-template-columns: 245px minmax(0, 1fr); }
   }
   @media (min-width: 1060px) {
-    .grid {
-      grid-template-columns: 270px minmax(0, 1fr) minmax(0, 1fr);
-    }
+    .grid { grid-template-columns: 270px minmax(0, 1fr); }
+  }
+  .cols {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 14px;
+    align-items: start;
   }
 
   /* 좌측 패널 */
@@ -284,7 +286,7 @@
     border: 1px solid #e2e5ef;
     border-radius: var(--radius);
     padding: 12px;
-    min-height: 390px;
+    min-height: 200px;
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -526,6 +528,43 @@
     gap: 8px;
     margin-top: 16px;
   }
+
+  .dot-done { background: #10b981; }
+  .list { display: flex; flex-direction: column; gap: 10px; }
+  .empty { font-size: 12.5px; color: var(--text-muted); padding: 6px 4px; }
+  .stamp { font-size: 12px; color: var(--text-muted); }
+  .owner { font-size: 12px; color: var(--text-muted); margin-top: 9px; }
+  .brief-text {
+    font-size: 13px;
+    white-space: pre-wrap;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    margin-bottom: 14px;
+  }
+  .card-top { flex-wrap: wrap; }
+  .card-title { overflow-wrap: anywhere; }
+  .form-msg { font-size: 12.5px; color: #b91c1c; min-height: 19px; }
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 20px;
+    transform: translateX(-50%);
+    background: #0f172a;
+    color: #ffffff;
+    font-size: 13px;
+    padding: 9px 16px;
+    border-radius: 10px;
+    z-index: 60;
+  }
+  [hidden] { display: none !important; }
+
+  /* 보기 화면: 수정 도구를 숨긴다 */
+  body:not(.editing) .edit-only { display: none !important; }
+  body.editing .view-only { display: none !important; }
+  body:not(.editing) .step-node,
+  body:not(.editing) .bar-track,
+  body:not(.editing) .card { cursor: default; }
+  body:not(.editing) .step-node:hover { transform: none; }
 </style>
 </head>
 <body>
@@ -536,29 +575,22 @@
     <span class="team-pill">팀 현황 보드</span>
   </div>
   <div class="actions">
-    <button id="archiveBtn" onclick="toggleArchive()">완료 (0)</button>
-    <button onclick="exportJson()">백업</button>
-    <button onclick="document.getElementById('fileIn').click()">복원</button>
-    <input type="file" id="fileIn" accept=".json" style="display:none" onchange="importJson(event)" />
-    <button class="btn-primary" onclick="openModal()">+ 새 태스크</button>
+    <span class="stamp" id="stamp">불러오는 중</span>
+    <button class="view-only" id="loginBtn">팀원 수정</button>
+    <button class="edit-only" id="exportBtn">백업</button>
+    <button class="edit-only" id="importBtn">복원</button>
+    <input type="file" id="fileIn" accept=".json" hidden />
+    <button class="edit-only" id="logoutBtn">수정 끝내기</button>
+    <button class="btn-primary edit-only" id="newBtn">+ 새 태스크</button>
   </div>
-</div>
-
-<div id="archiveBox" style="display:none; background:#fff; border:1px solid var(--border); border-radius:var(--radius); padding:12px 14px; margin-bottom:14px;">
-  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-    <span style="font-size:12.5px; font-weight:700; color:var(--primary);">완료된 태스크 (복구 가능)</span>
-    <button class="btn-card" onclick="toggleArchive()">닫기</button>
-  </div>
-  <div id="archiveList" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
 </div>
 
 <div class="grid">
-  <!-- 좌측 -->
   <div class="side">
     <div class="panel">
       <div class="panel-head">
         <span class="panel-title">인프라 진행 단계</span>
-        <span class="panel-hint">클릭 전환</span>
+        <span class="panel-hint edit-only">클릭 전환</span>
       </div>
       <div class="flow" id="flowList"></div>
     </div>
@@ -566,380 +598,549 @@
     <div class="panel">
       <div class="panel-head">
         <span class="panel-title">현재 단계 브리핑</span>
-        <span class="panel-hint">자동 저장</span>
+        <span class="panel-hint edit-only">자동 저장</span>
       </div>
-      <textarea id="briefEl" placeholder="현재 팀의 핵심 진행 사항을 적어주세요..."></textarea>
+      <textarea class="edit-only" id="briefEl" maxlength="2000" aria-label="현재 단계 브리핑" placeholder="현재 팀의 핵심 진행 사항을 적어주세요..."></textarea>
+      <p class="brief-text view-only" id="briefText"></p>
       <div class="prog-label">
         <span>전체 마일스톤 진행률</span>
-        <span class="prog-pct" id="pctEl">45%</span>
+        <span class="prog-pct" id="pctEl">0%</span>
       </div>
-      <input type="range" id="rangeEl" class="slider" min="0" max="100" value="45" />
+      <input type="range" id="rangeEl" class="slider edit-only" min="0" max="100" value="0" aria-label="전체 마일스톤 진행률" />
+      <div class="bar-track view-only"><div class="bar-fill" id="msFill" style="width:0"></div></div>
     </div>
   </div>
 
-  <!-- 우측 1: 예정 -->
-  <div class="col" ondragover="onOver(event)" ondragleave="onLeave(event)" ondrop="onDrop(event, 'todo')">
-    <div class="col-head">
-      <span class="col-title"><span class="dot dot-todo"></span>예정</span>
-      <span class="badge" id="cnt-todo">0</span>
+  <div class="cols">
+    <div class="col" data-status="todo">
+      <div class="col-head">
+        <span class="col-title"><span class="dot dot-todo"></span>예정</span>
+        <span class="badge" id="cnt-todo">0</span>
+      </div>
+      <div class="list" id="list-todo"></div>
     </div>
-    <div id="list-todo" style="display:flex;flex-direction:column;gap:10px;"></div>
-  </div>
-
-  <!-- 우측 2: 진행 중 -->
-  <div class="col" ondragover="onOver(event)" ondragleave="onLeave(event)" ondrop="onDrop(event, 'doing')">
-    <div class="col-head">
-      <span class="col-title"><span class="dot dot-doing"></span>진행 중</span>
-      <span class="badge" id="cnt-doing">0</span>
+    <div class="col" data-status="doing">
+      <div class="col-head">
+        <span class="col-title"><span class="dot dot-doing"></span>진행 중</span>
+        <span class="badge" id="cnt-doing">0</span>
+      </div>
+      <div class="list" id="list-doing"></div>
     </div>
-    <div id="list-doing" style="display:flex;flex-direction:column;gap:10px;"></div>
+    <div class="col" data-status="done">
+      <div class="col-head">
+        <span class="col-title"><span class="dot dot-done"></span>완료</span>
+        <span class="badge" id="cnt-done">0</span>
+      </div>
+      <div class="list" id="list-done"></div>
+    </div>
   </div>
 </div>
 
-<!-- 모달 -->
-<div class="modal-bg" id="modalBg">
-  <div class="modal">
+<!-- 태스크 추가, 수정 -->
+<div class="modal-bg" id="taskModal">
+  <form class="modal" id="taskForm">
     <h2 id="modalTitle">새 태스크 추가</h2>
-    <input type="hidden" id="editId" />
     <div class="field">
-      <label>작업명 (제목)</label>
-      <input type="text" id="fTitle" placeholder="예: AWS 마이그레이션 파이프라인 설계" />
+      <label for="fTitle">작업명</label>
+      <input type="text" id="fTitle" maxlength="200" placeholder="예: AWS 마이그레이션 파이프라인 설계" />
     </div>
-
-    <!-- 수정 모드에서만 노출 -->
-    <div id="editOnlyFields" style="display:none;">
-      <div class="field">
-        <label>상태</label>
-        <select id="fStatus">
-          <option value="todo">예정</option>
-          <option value="doing">진행 중</option>
-        </select>
-      </div>
-      <div class="field">
-        <label>진행도 (<span id="fPctLabel">0</span>%)</label>
-        <input type="range" id="fPct" min="0" max="100" value="0" oninput="document.getElementById('fPctLabel').textContent=this.value" />
-      </div>
-    </div>
-
     <div class="field">
-      <label>노션 문서 링크 (여러 개 추가 가능)</label>
+      <label for="fOwner">담당자 (선택)</label>
+      <input type="text" id="fOwner" maxlength="100" />
+    </div>
+    <div class="field">
+      <label for="fStatus">상태</label>
+      <select id="fStatus">
+        <option value="todo">예정</option>
+        <option value="doing">진행 중</option>
+        <option value="done">완료</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="fPct">진행도 (<span id="fPctLabel">0</span>%)</label>
+      <input type="range" id="fPct" min="0" max="100" value="0" />
+    </div>
+    <div class="field">
+      <label>문서 링크 (여러 개 추가 가능)</label>
       <div class="url-list-edit" id="urlRows"></div>
-      <button type="button" style="width:100%; border-style:dashed;" onclick="addUrlRow()">+ 노션 링크 추가</button>
+      <button type="button" id="addUrlBtn" style="width:100%; border-style:dashed;">+ 링크 추가</button>
     </div>
-
+    <div class="form-msg" id="taskMsg" role="alert"></div>
     <div class="modal-foot">
-      <button onclick="closeModal()">취소</button>
-      <button class="btn-primary" onclick="saveTask()">저장</button>
+      <button type="button" data-close>취소</button>
+      <button class="btn-primary">저장</button>
+    </div>
+  </form>
+</div>
+
+<!-- 팀원 확인 -->
+<div class="modal-bg" id="loginModal">
+  <form class="modal" id="loginForm">
+    <h2>팀원 수정</h2>
+    <div class="field">
+      <label for="pw">팀 비밀번호</label>
+      <input type="password" id="pw" autocomplete="current-password" />
+    </div>
+    <div class="form-msg" id="loginMsg" role="alert"></div>
+    <div class="modal-foot">
+      <button type="button" data-close>취소</button>
+      <button class="btn-primary">확인</button>
+    </div>
+  </form>
+</div>
+
+<!-- 되돌릴 수 없는 작업 확인 (노션 임베드 안에서는 브라우저 confirm 창이 막힌다) -->
+<div class="modal-bg" id="confirmModal">
+  <div class="modal">
+    <h2 id="confirmText"></h2>
+    <div class="modal-foot">
+      <button type="button" data-close>취소</button>
+      <button class="btn-primary" id="confirmOk">확인</button>
     </div>
   </div>
 </div>
 
-<script>
-  const KEY = "kt_cloud_2jo_aurora_v4";
-  const INIT = {
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script type="module">
+  import {
+    initializeApp, initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, inMemoryPersistence,
+    signInWithEmailAndPassword, onAuthStateChanged, signOut,
+    getDatabase, ref, onValue, update, set, serverTimestamp
+  } from "./firebase.js";
+
+  // 공개되어도 되는 값이다. 수정 권한은 database.rules.json 규칙이 막는다.
+  const CONFIG = {
+    apiKey: "",
+    authDomain: "",
+    databaseURL: "",
+    projectId: "",
+    appId: ""
+  };
+  const TEAM_EMAIL = "team2@example.com";
+
+  // 저장소가 비어 있을 때 팀원이 처음 로그인하면 들어가는 내용
+  const SEED = {
     stages: [
-      { name: "1. 온프렘", state: "done" },
-      { name: "2. 마이그레이션", state: "active" },
+      { name: "1. 온프렘", state: "active" },
+      { name: "2. 마이그레이션", state: "pending" },
       { name: "3. AWS", state: "pending" }
     ],
-    brief: "1단계 온프렘 사양 검토 완료. 현재 2단계 마이그레이션 구조 설계 및 AI 백엔드 토큰 전략을 집중 진행 중입니다.",
-    milestone: 45,
+    brief: "주제 1번 정하는 중.",
+    milestone: 2,
     tasks: [
-      { id: "t2", title: "2번: 3-tier 온프렘 서버 및 네트워크 사양", status: "doing", progress: 75, links: [] },
-      { id: "t3", title: "3번: AI 활용 방안 (오픈소스 Dify 적용)", status: "doing", progress: 50, links: [] },
-      { id: "t4", title: "4번: AI 백엔드 멀티모델 토큰 전략", status: "doing", progress: 40, links: [] },
-      { id: "t5", title: "AWS 마이그레이션 파이프라인 및 이중화 설계", status: "todo", progress: 0, links: [] },
-      { id: "t1", title: "1번: 서비스 규모 산정 및 트래픽 예측", status: "done", progress: 100, links: [] }
+      { id: "t1", title: "파트별 기술 스택 검토", status: "todo", progress: 0 },
+      { id: "t2", title: "팀별 구축 일정 정하기", status: "doing", progress: 11 }
     ]
   };
 
-  let data = JSON.parse(localStorage.getItem(KEY) || "null") || JSON.parse(JSON.stringify(INIT));
+  const $ = id => document.getElementById(id);
+  const STATUSES = ["todo", "doing", "done"];
+  const STAGE_LABEL = { pending: "예정", active: "진행 중", done: "완료" };
+
+  let board = null;
+  let loaded = false;
+  let editing = false;
+  let busy = false;      // 막대나 카드를 끄는 동안에는 다시 그리지 않는다
   let dragId = null;
+  let editId = null;
+  let briefTimer = null;
+  let toastTimer = null;
+  let onConfirm = null;
 
-  function save() {
-    localStorage.setItem(KEY, JSON.stringify(data));
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+  const clampPct = v => Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+  const isWebUrl = u => /^https?:\/\//i.test(u);
+
+  function toast(msg) {
+    $("toast").textContent = msg;
+    $("toast").hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { $("toast").hidden = true; }, 3500);
   }
 
-  function nextStage(i) {
-    const order = ["pending", "active", "done"];
-    data.stages[i].state = order[(order.indexOf(data.stages[i].state) + 1) % 3];
-    save();
-    renderFlow();
+  /* ---------- 저장소 ---------- */
+  let auth, db;
+
+  function write(changes) {
+    return update(ref(db, "board"), { ...changes, updatedAt: serverTimestamp() })
+      .catch(() => toast("저장하지 못했어요. 다시 로그인해 주세요."));
   }
 
-  function renderFlow() {
-    const map = { pending: "예정", active: "진행 중", done: "완료" };
-    document.getElementById("flowList").innerHTML = data.stages.map((s, i) => `
-      <div class="step-node ${s.state}" onclick="nextStage(${i})">
-        <span class="step-name">${s.name}</span>
-        <span class="pill">${map[s.state]}</span>
-      </div>
-      ${i < data.stages.length - 1 ? '<div class="arrow">▼</div>' : ''}
-    `).join("");
+  function toBoard(src) {
+    const tasks = {};
+    (Array.isArray(src.tasks) ? src.tasks : Object.entries(src.tasks || {}).map(([id, t]) => ({ id, ...t })))
+      .forEach((t, i) => {
+        const id = /^[\w-]+$/.test(t.id) ? t.id : "t" + i;
+        tasks[id] = {
+          title: String(t.title || "제목 없음").slice(0, 200),
+          owner: String(t.owner || "").slice(0, 100),
+          status: STATUSES.includes(t.status) ? t.status : "todo",
+          progress: clampPct(t.progress),
+          order: Number(t.order) || i,
+          links: Object.values(t.links || {})
+            .filter(l => l && isWebUrl(l.url))
+            .map(l => ({ label: String(l.label || ""), url: String(l.url) }))
+        };
+      });
+    return {
+      stages: Object.values(src.stages || SEED.stages).map(s => ({
+        name: String(s.name || ""),
+        state: STAGE_LABEL[s.state] ? s.state : "pending"
+      })),
+      brief: String(src.brief || "").slice(0, 2000),
+      milestone: clampPct(src.milestone),
+      tasks
+    };
   }
 
-  function getPct(t) {
-    if (typeof t.progress === "number") return t.progress;
-    if (typeof t.step === "number") return t.step * 25;
-    return 0;
+  function replaceBoard(src) {
+    return set(ref(db, "board"), { ...toBoard(src), updatedAt: serverTimestamp() })
+      .catch(() => toast("저장하지 못했어요. 다시 로그인해 주세요."));
   }
 
-  function renderCards() {
-    ["todo", "doing"].forEach(st => {
-      const items = data.tasks.filter(t => t.status === st);
-      document.getElementById("cnt-" + st).textContent = items.length;
-      document.getElementById("list-" + st).innerHTML = items.map(t => {
-        const pct = getPct(t);
-        const links = Array.isArray(t.links) ? t.links : (t.url ? [{ label: "노션 문서", url: t.url }] : []);
-        const linksHtml = links.length
-          ? `<div class="links-wrap">
-              ${links.map((lk, idx) =>
-                `<a class="doc-chip" href="${esc(lk.url)}" target="_blank" rel="noopener noreferrer">${esc(lk.label || "노션 문서 " + (idx + 1))} ↗</a>`
-              ).join("")}
-            </div>`
-          : "";
+  function seedIfEmpty() {
+    if (editing && loaded && !board) replaceBoard(SEED);
+  }
 
-        return `
-          <div class="card" draggable="true" ondragstart="dStart(event,'${t.id}')" ondragend="dEnd(event)">
-            <div class="card-top">
-              <div class="card-title">${esc(t.title)}</div>
-              <div class="card-tools">
-                <button class="btn-card done" onclick="doneTask('${t.id}')">완료</button>
-                <button class="btn-card" onclick="openModal('${t.id}')">수정</button>
-                <button class="btn-card" onclick="delTask('${t.id}')">삭제</button>
-              </div>
-            </div>
+  function start() {
+    if (!CONFIG.databaseURL) {
+      $("stamp").textContent = "저장소 연결 전";
+      $("loginBtn").hidden = true;
+      return;
+    }
+    const app = initializeApp(CONFIG);
+    auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence, inMemoryPersistence] });
+    db = getDatabase(app);
 
-            <div class="progress-row">
-              <div class="bar-track" id="track-${t.id}"
-                title="클릭하거나 드래그해서 자유롭게 조절"
-                onmousedown="startScrub(event, '${t.id}')"
-                ontouchstart="startScrub(event, '${t.id}')">
-                <div class="bar-fill" id="fill-${t.id}" style="width:${pct}%"></div>
-              </div>
-              <span class="pct-num" id="num-${t.id}">${pct}%</span>
-              <button class="btn-step" onclick="addProgress('${t.id}', 10)">+10%</button>
-              <button class="btn-step" onclick="addProgress('${t.id}', 25)">+25%</button>
-            </div>
+    onValue(ref(db, "board"), snap => {
+      board = snap.val();
+      loaded = true;
+      seedIfEmpty();
+      render();
+    }, () => { $("stamp").textContent = "불러오지 못했어요"; });
 
-            ${linksHtml}
-          </div>
-        `;
-      }).join("");
+    onValue(ref(db, ".info/connected"), snap => {
+      if (loaded) renderStamp(snap.val());
     });
 
-    const doneItems = data.tasks.filter(t => t.status === "done");
-    document.getElementById("archiveBtn").textContent = `완료 (${doneItems.length})`;
-    document.getElementById("archiveList").innerHTML = doneItems.length
-      ? doneItems.map(t => `
-          <span style="display:inline-flex;align-items:center;gap:6px;background:var(--primary-light);border:1px solid var(--primary-border);padding:4px 10px;border-radius:8px;font-size:12px;font-weight:600;color:#3730a3;">
-            ${esc(t.title)}
-            <button class="btn-card" onclick="moveTask('${t.id}','doing')">복구</button>
-          </span>
-        `).join("")
-      : `<span style="font-size:12px;color:#64748b;">완료된 태스크가 없습니다.</span>`;
+    onAuthStateChanged(auth, user => {
+      editing = !!user && user.email === TEAM_EMAIL;
+      document.body.classList.toggle("editing", editing);
+      if (!editing) document.querySelectorAll(".modal-bg.open").forEach(closeModal);
+      seedIfEmpty();
+      render();
+    });
+
+    setTimeout(() => { if (!loaded) $("stamp").textContent = "연결이 늦어지고 있어요"; }, 8000);
   }
 
-  function esc(s) {
-    return String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+  /* ---------- 화면 ---------- */
+  function renderStamp(connected = true) {
+    if (!connected) { $("stamp").textContent = "연결 끊김, 다시 연결하는 중"; return; }
+    $("stamp").textContent = board?.updatedAt
+      ? new Date(board.updatedAt).toLocaleString("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }) + " 업데이트"
+      : "";
   }
 
-  function addProgress(id, delta) {
-    const t = data.tasks.find(x => x.id === id);
-    if (!t) return;
-    const cur = getPct(t);
-    t.progress = cur >= 100 ? 0 : Math.min(100, cur + delta);
-    save();
-    renderCards();
+  function render() {
+    if (busy || !loaded) return;
+    renderStamp();
+
+    const stages = Object.values(board?.stages || {});
+    $("flowList").innerHTML = stages.map((s, i) => `
+      <div class="step-node ${esc(s.state)}" data-stage="${i}">
+        <span class="step-name">${esc(s.name)}</span>
+        <span class="pill">${STAGE_LABEL[s.state] || ""}</span>
+      </div>
+      ${i < stages.length - 1 ? '<div class="arrow">▼</div>' : ""}
+    `).join("");
+
+    const brief = board?.brief || "";
+    $("briefText").textContent = brief || "아직 적은 내용이 없어요.";
+    if (document.activeElement !== $("briefEl") && !briefTimer) $("briefEl").value = brief;
+    if (document.activeElement !== $("rangeEl")) $("rangeEl").value = board?.milestone || 0;
+    paintMilestone(board?.milestone || 0);
+
+    const tasks = Object.entries(board?.tasks || {})
+      .map(([id, t]) => ({ id, ...t }))
+      .sort((a, b) => (a.order || 0) - (b.order || 0));
+    STATUSES.forEach(st => {
+      const items = tasks.filter(t => t.status === st);
+      $("cnt-" + st).textContent = items.length;
+      $("list-" + st).innerHTML = items.map(cardHtml).join("") || '<p class="empty">없음</p>';
+    });
   }
 
-  /* 바 위 자유 클릭 및 드래그(스크러빙) 조절 */
-  function startScrub(e, id) {
-    e.stopPropagation();
-    const track = document.getElementById("track-" + id);
-    const fill = document.getElementById("fill-" + id);
-    const num = document.getElementById("num-" + id);
-    const card = track.closest(".card");
-    if (card) card.setAttribute("draggable", "false");
-    track.classList.add("scrubbing");
-
-    const calcPct = (clientX) => {
-      const rect = track.getBoundingClientRect();
-      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-      return Math.round(ratio * 100);
-    };
-
-    const apply = (clientX) => {
-      const val = calcPct(clientX);
-      fill.style.width = val + "%";
-      num.textContent = val + "%";
-      const t = data.tasks.find(x => x.id === id);
-      if (t) t.progress = val;
-    };
-
-    const firstX = e.touches ? e.touches[0].clientX : e.clientX;
-    apply(firstX);
-
-    const onMove = (ev) => {
-      const cx = ev.touches ? ev.touches[0].clientX : ev.clientX;
-      apply(cx);
-    };
-    const onUp = () => {
-      track.classList.remove("scrubbing");
-      if (card) card.setAttribute("draggable", "true");
-      save();
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("mouseup", onUp);
-      window.removeEventListener("touchmove", onMove);
-      window.removeEventListener("touchend", onUp);
-    };
-
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener("mouseup", onUp);
-    window.addEventListener("touchmove", onMove);
-    window.addEventListener("touchend", onUp);
+  function cardHtml(t) {
+    const pct = clampPct(t.progress);
+    const links = Object.values(t.links || {}).filter(l => isWebUrl(l.url));
+    return `
+      <div class="card" data-id="${esc(t.id)}" draggable="${editing}">
+        <div class="card-top">
+          <div class="card-title">${esc(t.title)}</div>
+          <div class="card-tools edit-only">
+            ${t.status === "done"
+              ? '<button class="btn-card" data-act="reopen">되돌리기</button>'
+              : '<button class="btn-card done" data-act="done">완료</button>'}
+            <button class="btn-card" data-act="edit">수정</button>
+            <button class="btn-card" data-act="del">삭제</button>
+          </div>
+        </div>
+        <div class="progress-row">
+          <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+          <span class="pct-num">${pct}%</span>
+          <button class="btn-step edit-only" data-act="add" data-n="10">+10%</button>
+        </div>
+        ${t.owner ? `<div class="owner">담당 ${esc(t.owner)}</div>` : ""}
+        ${links.length ? `<div class="links-wrap">${links.map((l, i) =>
+          `<a class="doc-chip" draggable="false" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label || "문서 " + (i + 1))} ↗</a>`
+        ).join("")}</div>` : ""}
+      </div>`;
   }
 
-  function moveTask(id, st) {
-    const t = data.tasks.find(x => x.id === id);
-    if (t) { t.status = st; save(); renderCards(); }
-  }
-  function doneTask(id) {
-    const t = data.tasks.find(x => x.id === id);
-    if (t) { t.status = "done"; t.progress = 100; save(); renderCards(); }
-  }
-  function delTask(id) {
-    data.tasks = data.tasks.filter(x => x.id !== id);
-    save(); renderCards();
-  }
-  function toggleArchive() {
-    const b = document.getElementById("archiveBox");
-    b.style.display = b.style.display === "none" ? "block" : "none";
-  }
-
-  function dStart(e, id) { dragId = id; e.currentTarget.classList.add("dragging"); }
-  function dEnd(e) { e.currentTarget.classList.remove("dragging"); document.querySelectorAll(".col").forEach(c => c.classList.remove("over")); }
-  function onOver(e) { e.preventDefault(); e.currentTarget.classList.add("over"); }
-  function onLeave(e) { e.currentTarget.classList.remove("over"); }
-  function onDrop(e, st) { e.preventDefault(); e.currentTarget.classList.remove("over"); if (dragId) { moveTask(dragId, st); dragId = null; } }
-
-  /* 좌측 마일스톤 슬라이더도 동일한 트렌디 오로라 그라데이션 */
-  function styleRange(v) {
-    document.getElementById("pctEl").textContent = v + "%";
-    document.getElementById("rangeEl").style.background =
+  function paintMilestone(v) {
+    $("pctEl").textContent = v + "%";
+    $("msFill").style.width = v + "%";
+    $("rangeEl").style.background =
       `linear-gradient(90deg, #6366f1 0%, #3b82f6 ${v * 0.45}%, #06b6d4 ${v * 0.8}%, #10b981 ${v}%, #e2e8f0 ${v}%)`;
   }
 
+  /* ---------- 수정: 단계, 브리핑, 진행률 ---------- */
+  $("flowList").addEventListener("click", e => {
+    const node = e.target.closest("[data-stage]");
+    if (!editing || !node) return;
+    const i = node.dataset.stage;
+    const order = Object.keys(STAGE_LABEL);
+    write({ [`stages/${i}/state`]: order[(order.indexOf(board.stages[i].state) + 1) % 3] });
+  });
+
+  function flushBrief() {
+    if (!briefTimer) return;
+    clearTimeout(briefTimer);
+    briefTimer = null;
+    write({ brief: $("briefEl").value });
+  }
+  $("briefEl").addEventListener("input", () => {
+    clearTimeout(briefTimer);
+    briefTimer = setTimeout(flushBrief, 600);
+  });
+  $("briefEl").addEventListener("blur", flushBrief);
+
+  $("rangeEl").addEventListener("input", () => paintMilestone($("rangeEl").value));
+  $("rangeEl").addEventListener("change", () => {
+    write({ milestone: Number($("rangeEl").value) });
+    $("rangeEl").blur();
+  });
+
+  /* ---------- 수정: 카드 ---------- */
+  const cols = document.querySelector(".cols");
+
+  function setStatus(id, status) {
+    const t = board.tasks?.[id];
+    if (!t || t.status === status) return;
+    const changes = { [`tasks/${id}/status`]: status };
+    if (status === "done") changes[`tasks/${id}/progress`] = 100;
+    write(changes);
+  }
+
+  cols.addEventListener("click", e => {
+    const btn = e.target.closest("[data-act]");
+    if (!editing || !btn) return;
+    const id = btn.closest(".card").dataset.id;
+    const t = board.tasks[id];
+    const act = btn.dataset.act;
+    if (act === "done") setStatus(id, "done");
+    if (act === "reopen") setStatus(id, "doing");
+    if (act === "edit") openTask(id);
+    if (act === "del") ask(`"${t.title}" 태스크를 삭제할까요?`, () => write({ [`tasks/${id}`]: null }));
+    if (act === "add") write({ [`tasks/${id}/progress`]: clampPct(t.progress + Number(btn.dataset.n)) });
+  });
+
+  // 진행률 막대를 누르거나 끌어서 조절
+  cols.addEventListener("pointerdown", e => {
+    const track = e.target.closest(".bar-track");
+    if (!editing || !track) return;
+    e.preventDefault();
+    const card = track.closest(".card");
+    const id = card.dataset.id;
+    let val = 0;
+    busy = true;
+    card.draggable = false;
+    track.classList.add("scrubbing");
+    track.setPointerCapture(e.pointerId);
+    const apply = ev => {
+      const r = track.getBoundingClientRect();
+      val = clampPct((ev.clientX - r.left) / r.width * 100);
+      track.firstElementChild.style.width = val + "%";
+      card.querySelector(".pct-num").textContent = val + "%";
+    };
+    const finish = save => {
+      busy = false;
+      track.removeEventListener("pointermove", apply);
+      if (save && board.tasks?.[id]) write({ [`tasks/${id}/progress`]: val });
+      render();
+    };
+    apply(e);
+    track.addEventListener("pointermove", apply);
+    track.addEventListener("pointerup", () => finish(true), { once: true });
+    track.addEventListener("pointercancel", () => finish(false), { once: true });
+  });
+
+  // 카드를 다른 칸으로 옮기기
+  const clearOver = () => document.querySelectorAll(".col.over").forEach(c => c.classList.remove("over"));
+  cols.addEventListener("dragstart", e => {
+    const card = e.target.closest(".card");
+    if (!editing || !card) return;
+    dragId = card.dataset.id;
+    busy = true;
+    e.dataTransfer.setData("text/plain", dragId);
+    card.classList.add("dragging");
+  });
+  cols.addEventListener("dragover", e => {
+    const col = e.target.closest(".col");
+    if (!dragId || !col) return;
+    e.preventDefault();
+    clearOver();
+    col.classList.add("over");
+  });
+  cols.addEventListener("drop", e => {
+    const col = e.target.closest(".col");
+    if (!dragId || !col) return;
+    e.preventDefault();
+    const id = dragId;
+    dragId = null;
+    busy = false;
+    clearOver();   // 카드가 다시 그려지면 dragend가 오지 않는다
+    setStatus(id, col.dataset.status);
+    render();
+  });
+  cols.addEventListener("dragend", () => {
+    dragId = null;
+    busy = false;
+    clearOver();
+    render();
+  });
+
+  /* ---------- 창 ---------- */
+  const openModal = el => el.classList.add("open");
+  function closeModal(el) { el.classList.remove("open"); }
+  document.querySelectorAll("[data-close]").forEach(b =>
+    b.addEventListener("click", () => closeModal(b.closest(".modal-bg"))));
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") document.querySelectorAll(".modal-bg.open").forEach(closeModal);
+  });
+
+  function ask(text, fn) {
+    $("confirmText").textContent = text;
+    onConfirm = fn;
+    openModal($("confirmModal"));
+  }
+  $("confirmOk").addEventListener("click", () => {
+    closeModal($("confirmModal"));
+    onConfirm?.();
+    onConfirm = null;
+  });
+
   function addUrlRow(label = "", url = "") {
-    const wrap = document.getElementById("urlRows");
     const row = document.createElement("div");
     row.className = "url-row";
     row.innerHTML = `
-      <input type="text" class="u-label" placeholder="문서명 (선택)" value="${esc(label)}" />
-      <input type="url" class="u-link" placeholder="https://app.notion.com/p/..." value="${esc(url)}" />
-      <button type="button" class="url-del" onclick="this.parentElement.remove()">×</button>
-    `;
-    wrap.appendChild(row);
+      <input type="text" class="u-label" aria-label="문서명" placeholder="문서명 (선택)" value="${esc(label)}" />
+      <input type="text" class="u-link" aria-label="문서 주소" placeholder="https://" value="${esc(url)}" />
+      <button type="button" class="url-del" aria-label="링크 지우기">×</button>`;
+    row.querySelector(".url-del").addEventListener("click", () => row.remove());
+    $("urlRows").appendChild(row);
   }
+  $("addUrlBtn").addEventListener("click", () => addUrlRow());
 
-  function openModal(id = null) {
-    const editFields = document.getElementById("editOnlyFields");
-    const urlRows = document.getElementById("urlRows");
-    urlRows.innerHTML = "";
-
-    if (id) {
-      const t = data.tasks.find(x => x.id === id);
-      const pct = getPct(t);
-      document.getElementById("modalTitle").textContent = "태스크 수정";
-      document.getElementById("editId").value = t.id;
-      document.getElementById("fTitle").value = t.title;
-      document.getElementById("fStatus").value = t.status === "done" ? "doing" : t.status;
-      document.getElementById("fPct").value = pct;
-      document.getElementById("fPctLabel").textContent = pct;
-      editFields.style.display = "block";
-
-      const links = Array.isArray(t.links) ? t.links : (t.url ? [{ label: "", url: t.url }] : []);
-      if (links.length) {
-        links.forEach(lk => addUrlRow(lk.label, lk.url));
-      } else {
-        addUrlRow();
-      }
-    } else {
-      document.getElementById("modalTitle").textContent = "새 태스크 추가 (남은 태스크 · 0%)";
-      document.getElementById("editId").value = "";
-      document.getElementById("fTitle").value = "";
-      editFields.style.display = "none";
-      addUrlRow();
-    }
-    document.getElementById("modalBg").classList.add("open");
-    setTimeout(() => document.getElementById("fTitle").focus(), 40);
+  function openTask(id = null) {
+    const t = id ? board.tasks[id] : { title: "", owner: "", status: "todo", progress: 0 };
+    editId = id;
+    $("modalTitle").textContent = id ? "태스크 수정" : "새 태스크 추가";
+    $("fTitle").value = t.title;
+    $("fOwner").value = t.owner || "";
+    $("fStatus").value = t.status;
+    $("fPct").value = t.progress;
+    $("fPctLabel").textContent = t.progress;
+    $("taskMsg").textContent = "";
+    $("urlRows").innerHTML = "";
+    const links = Object.values(t.links || {});
+    links.length ? links.forEach(l => addUrlRow(l.label, l.url)) : addUrlRow();
+    openModal($("taskModal"));
+    $("fTitle").focus();
   }
+  $("newBtn").addEventListener("click", () => openTask());
+  $("fPct").addEventListener("input", () => { $("fPctLabel").textContent = $("fPct").value; });
 
-  function closeModal() { document.getElementById("modalBg").classList.remove("open"); }
+  $("taskForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const title = $("fTitle").value.trim();
+    if (!title) { $("taskMsg").textContent = "작업명을 적어 주세요."; return; }
+    const links = [...document.querySelectorAll("#urlRows .url-row")]
+      .map(r => ({ label: r.querySelector(".u-label").value.trim(), url: r.querySelector(".u-link").value.trim() }))
+      .filter(l => l.url);
+    if (links.some(l => !isWebUrl(l.url))) { $("taskMsg").textContent = "링크는 https:// 로 시작해야 해요."; return; }
 
-  function saveTask() {
-    const title = document.getElementById("fTitle").value.trim();
-    if (!title) { alert("작업명을 입력해 주세요."); return; }
-
-    const links = [];
-    document.querySelectorAll("#urlRows .url-row").forEach(r => {
-      const url = r.querySelector(".u-link").value.trim();
-      const label = r.querySelector(".u-label").value.trim();
-      if (url) links.push({ label, url });
-    });
-
-    const id = document.getElementById("editId").value;
-    if (id) {
-      const idx = data.tasks.findIndex(x => x.id === id);
-      if (idx > -1) {
-        data.tasks[idx] = {
-          ...data.tasks[idx],
-          title,
-          status: document.getElementById("fStatus").value,
-          progress: Number(document.getElementById("fPct").value),
-          links
-        };
-      }
-    } else {
-      data.tasks.push({
-        id: "t" + Date.now(),
+    const id = editId || "t" + Date.now() + Math.random().toString(36).slice(2, 6);
+    const status = $("fStatus").value;
+    write({
+      [`tasks/${id}`]: {
         title,
-        status: "todo",
-        progress: 0,
+        owner: $("fOwner").value.trim(),
+        status,
+        progress: status === "done" ? 100 : clampPct($("fPct").value),
+        order: (editId && board.tasks?.[editId]?.order) || Date.now(),
         links
-      });
-    }
-    save(); renderCards(); closeModal();
-  }
+      }
+    });
+    closeModal($("taskModal"));
+  });
 
-  function exportJson() {
+  /* ---------- 팀원 확인 ---------- */
+  $("loginBtn").addEventListener("click", () => {
+    $("pw").value = "";
+    $("loginMsg").textContent = "";
+    openModal($("loginModal"));
+    $("pw").focus();
+  });
+  $("loginForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    try {
+      await signInWithEmailAndPassword(auth, TEAM_EMAIL, $("pw").value);
+      closeModal($("loginModal"));
+    } catch (err) {
+      $("loginMsg").textContent =
+        err.code === "auth/too-many-requests" ? "여러 번 틀려서 잠시 막혔어요. 조금 뒤에 다시 해 주세요."
+        : err.code === "auth/network-request-failed" ? "인터넷 연결을 확인해 주세요."
+        : "비밀번호가 맞지 않아요.";
+    }
+  });
+  $("logoutBtn").addEventListener("click", () => { flushBrief(); signOut(auth); });
+
+  /* ---------- 백업, 복원 ---------- */
+  $("exportBtn").addEventListener("click", () => {
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(board, null, 2)], { type: "application/json" }));
     a.download = "kt-board.json";
     a.click();
-  }
-  function importJson(e) {
-    const f = e.target.files[0];
-    if (!f) return;
-    const r = new FileReader();
-    r.onload = ev => {
-      try { data = JSON.parse(ev.target.result); save(); init(); } catch (err) {}
-    };
-    r.readAsText(f);
-  }
+    URL.revokeObjectURL(a.href);
+  });
+  $("importBtn").addEventListener("click", () => $("fileIn").click());
+  $("fileIn").addEventListener("change", async () => {
+    const file = $("fileIn").files[0];
+    $("fileIn").value = "";
+    if (!file) return;
+    try {
+      const src = JSON.parse(await file.text());
+      if (!src || !src.tasks) throw new Error("not a board");
+      ask("지금 보드를 백업 파일 내용으로 바꿀까요? 팀원 모두에게 바뀌어요.", () => replaceBoard(src));
+    } catch {
+      toast("현황판 백업 파일이 아니에요.");
+    }
+  });
 
-  function init() {
-    const b = document.getElementById("briefEl");
-    const r = document.getElementById("rangeEl");
-    b.value = data.brief || "";
-    b.oninput = () => { data.brief = b.value; save(); };
-    r.value = data.milestone || 0;
-    styleRange(r.value);
-    r.oninput = () => { data.milestone = Number(r.value); styleRange(r.value); save(); };
-    renderFlow();
-    renderCards();
-  }
-  init();
+  start();
 </script>
 </body>
 </html>
