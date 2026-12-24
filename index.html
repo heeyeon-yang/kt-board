@@ -1289,7 +1289,23 @@
     }
   });
 
+  /* ---------- 새 버전 ---------- */
+  // GitHub Pages는 예전 화면을 10분쯤 기억한다. 새로 올린 화면이 있으면 한 번만 다시 불러온다
+  async function loadLatest() {
+    try {
+      const html = await (await fetch(location.pathname, { cache: "reload" })).text();
+      const latest = new DOMParser().parseFromString(html, "text/html");
+      const changed = ["script[type=module]", "style"].some(sel =>
+        latest.querySelector(sel) && latest.querySelector(sel).textContent !== document.querySelector(sel).textContent);
+      if (!changed) { sessionStorage.removeItem("reloaded"); return; }
+      if (sessionStorage.getItem("reloaded") || document.querySelector(".modal-bg.open") || briefTimer) return;
+      sessionStorage.setItem("reloaded", "1");
+      location.reload();
+    } catch { /* 확인하지 못하면 지금 화면을 그대로 쓴다 */ }
+  }
+
   start();
+  loadLatest();
 </script>
 </body>
 </html>
